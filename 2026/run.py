@@ -30,9 +30,7 @@ if not solution_file.is_file():
     sys.exit(1)
 input_file = directory / ('test_input' if use_test_input else 'input') / f'{day_number}.txt'
 if not input_file.is_file():
-    print(f"{sys.argv[0]}: no file found matching {input_file} (did you mistype the argument?)",
-        file=sys.stderr)
-    sys.exit(1)
+    input_file = None
 
 
 solution = import_module(f'src.day{day_number}')
@@ -47,9 +45,16 @@ if "b" in day_parts and not hasattr(solution, 'part_b'):
     print(f"{sys.argv[0]}: day {day_number} has no part b", file=sys.stderr)
     sys.exit(1)
 
+def default_parser(input):
+    return input.read().rstrip()
+parse = solution.parse if hasattr(solution, 'parse') else default_parser
+
 input_data = None
-with open(input_file) as input_file_contents:
-    input_data = solution.parse(input_file_contents)
+if input_file is None:
+    input_data = parse(sys.stdin)
+else:
+    with open(input_file) as input_file_contents:
+        input_data = parse(input_file_contents)
 
 if use_test_input:
     print(f"Testing day {day_number}")
