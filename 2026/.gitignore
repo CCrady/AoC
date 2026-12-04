@@ -1,4 +1,5 @@
 input/
 test_input/
 
+__pycache__/
 .DS_Store
