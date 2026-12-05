@@ -5,6 +5,12 @@ from collections import namedtuple, defaultdict
 import itertools
 
 
+def map_each(funcs, iterable):
+    for item in iterable:
+        for func in funcs:
+            yield func(item)
+
+
 class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()
 
