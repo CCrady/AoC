@@ -10,6 +10,9 @@ def map_each(funcs, iterable):
         for func in funcs:
             yield func(item)
 
+def flat_map(func, iterable):
+    return itertools.chain.from_iterable(map(func, iterable))
+
 
 class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()
@@ -29,6 +32,12 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
         return Vec2(-self.y, self.x)
     def rot_left(self):
         return Vec2(self.y, -self.x)
+    def transpose(self):
+        return Vec2(self.y, self.x)
+    def flip_x(self):
+        return Vec2(-self.x, self.y)
+    def flip_y(self):
+        return Vec2(self.x, -self.y)
 
 
 class SparsePointGrid:
