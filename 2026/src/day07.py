@@ -1,6 +1,7 @@
 # day07.py
 
 from src.common import Vec2
+import src.linearsolver as linearsolver
 from collections import namedtuple
 import re
 
@@ -57,4 +58,20 @@ class CachePartA:
                 result = (self[name0] + self[name1]) // 2
         self._cache[name] = result
         return result
+
+
+def part_b(instructions):
+    equations = list(map(instruction_to_equation, instructions))
+    solutions = linearsolver.solve(equations)
+    return round(solutions["X"])
+
+def instruction_to_equation(instruction):
+    name, details = instruction
+    match details:
+        case Location.At(vec):
+            return {name: 1}, vec
+        case Location.Offset(name0, delta):
+            return {name: 1, name0: -1}, delta
+        case Location.Between(name0, name1):
+            return {name: 2, name0: -1, name1: -1}, Vec2.Zero
 

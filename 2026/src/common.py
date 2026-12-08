@@ -27,6 +27,14 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
         return Vec2(self.x + other.x, self.y + other.y)
     def __sub__(self, other):
         return Vec2(self.x - other.x, self.y - other.y)
+    def __mul__(self, factor):
+        return Vec2(self.x * factor, self.y * factor)
+    def __truediv__(self, factor):
+        return Vec2(self.x / factor, self.y / factor)
+    def __floordiv__(self, factor):
+        return Vec2(self.x // factor, self.y // factor)
+    def __round__(self, ndigits=None):
+        return Vec2(round(self.x, ndigits), round(self.y, ndigits))
 
     def rot_right(self):
         return Vec2(-self.y, self.x)
@@ -38,6 +46,8 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
         return Vec2(-self.x, self.y)
     def flip_y(self):
         return Vec2(self.x, -self.y)
+
+Vec2.Zero = Vec2(0, 0)
 
 
 class SparsePointGrid:
