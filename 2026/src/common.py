@@ -1,7 +1,7 @@
 # common.py
 # Utilities for AoC solutions
 
-from collections import namedtuple, defaultdict
+from collections import namedtuple, defaultdict, deque
 import itertools
 
 
@@ -47,7 +47,12 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
     def flip_y(self):
         return Vec2(self.x, -self.y)
 
-Vec2.Zero = Vec2(0, 0)
+Vec2.Zero  = Vec2(0, 0)
+Vec2.North = Vec2(0, -1)
+Vec2.East  = Vec2(1, 0)
+Vec2.South = Vec2(0, 1)
+Vec2.West  = Vec2(-1, 0)
+Vec2.directions = (Vec2.North, Vec2.East, Vec2.South, Vec2.West)
 
 
 class SparsePointGrid:
@@ -77,6 +82,86 @@ class SparsePointGrid:
             for x in xs:
                 yield Vec2(x, y)
 
+class Matrix:
+    def __init__(self, grid):
+        self._grid = grid
+        self.size = Vec2(len(grid), len(grid[0]))
+    def copy(self):
+        return Matrix([list(row) for row in self._grid])
+    @staticmethod
+    def from_lines(lines):
+        grid = [list(line.rstrip("\n")) for line in lines]
+        return Matrix(grid)
+
+    def __repr__(self):
+        return "Matrix:\n" + "\n".join(["".join(row) for row in self._grid])
+
+    def in_bounds(self, index):
+        return not (index.x < 0 or index.x >= self.size.x or index.y < 0 or index.y >= self.size.y)
+
+    def __getitem__(self, pos):
+        pos = Matrix.coerce_index(pos)
+        if not self.in_bounds(pos):
+            raise IndexError(
+                f"Tried to index a matrix of size {self.size} with index ({pos.x},{pos.y})"
+            )
+        return self._grid[pos.y][pos.x]
+
+    def __setitem__(self, pos, value):
+        pos = Matrix.coerce_index(pos)
+        if not self.in_bounds(pos):
+            raise IndexError(
+                f"Tried to index a matrix of size {self.size} with index ({pos.x},{pos.y})"
+            )
+        self._grid[pos.y][pos.x] = value
+
+    def get(self, pos, default=None):
+        pos = Matrix.coerce_index(pos)
+        if not self.in_bounds(pos):
+            return default
+        return self._grid[pos.y][pos.x]
+
+    @staticmethod
+    def coerce_index(index):
+        if not isinstance(index, Vec2):
+            x, y = index
+            index = Vec2(x, y)
+        if not isinstance(index.x, int) or not isinstance(index.y, int):
+            raise TypeError(
+                f"Tried to index a matrix with non-integer vector ({index.x},{index.y})"
+            )
+        return index
+
+    def indices(self, value):
+        for y, row in enumerate(self._grid):
+            for x, curr_value in enumerate(row):
+                if curr_value == value:
+                    yield Vec2(x, y)
+
+
+class PoppingQueue:
+    """
+    A queue which will pop its items one at a time when you iterate over it.
+    """
+
+    def __init__(self, items):
+        self._deque = deque(items)
+
+    def __len__(self):
+        return len(self._deque)
+
+    def __repr__(self):
+        return f"PoppingQueue(items={list(self._deque)})"
+
+    def extend(self, items):
+        self._deque.extend(items)
+
+    def __iter__(self):
+        return self
+    def __next__(self):
+        if len(self._deque) == 0:
+            raise StopIteration
+        return self._deque.popleft()
 
 class SliceableQueue:
     def __init__(self, items):
