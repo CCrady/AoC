@@ -9,7 +9,7 @@ from importlib import import_module
 
 args = " ".join(sys.argv[1:]).lower()
 # TODO: if no day number is given, choose the latest day with a source file
-day_number = args.rstrip(" abt").lstrip(" abt")
+day_number = args.strip(" abt")
 if len(day_number) == 1 and day_number in "0123456789":
     day_number = "0" + day_number
 use_test_input = "t" in args

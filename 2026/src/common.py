@@ -85,19 +85,23 @@ class SparsePointGrid:
 class Matrix:
     def __init__(self, grid):
         self._grid = grid
-        self.size = Vec2(len(grid), len(grid[0]))
+        self.size = Vec2(len(grid[0]), len(grid))
     def copy(self):
         return Matrix([list(row) for row in self._grid])
     @staticmethod
     def from_lines(lines):
         grid = [list(line.rstrip("\n")) for line in lines]
         return Matrix(grid)
+    @staticmethod
+    def filled(size, value):
+        size = Matrix.coerce_index(size)
+        return Matrix([[value] * size.x for _ in range(size.y)])
 
     def __repr__(self):
-        return "Matrix:\n" + "\n".join(["".join(row) for row in self._grid])
+        return "Matrix:\n" + "\n".join(["".join([str(item) for item in row]) for row in self._grid])
 
     def in_bounds(self, index):
-        return not (index.x < 0 or index.x >= self.size.x or index.y < 0 or index.y >= self.size.y)
+        return index.x >= 0 and index.x < self.size.x and index.y >= 0 and index.y < self.size.y
 
     def __getitem__(self, pos):
         pos = Matrix.coerce_index(pos)
@@ -137,6 +141,14 @@ class Matrix:
             for x, curr_value in enumerate(row):
                 if curr_value == value:
                     yield Vec2(x, y)
+
+    def map(self, func):
+        return Matrix([[func(item) for item in row] for row in self._grid])
+
+    def enumerated(self):
+        for y, row in enumerate(self._grid):
+            for x, item in enumerate(row):
+                yield Vec2(x, y), item
 
 
 class PoppingQueue:
