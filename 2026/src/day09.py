@@ -15,103 +15,95 @@ def part_a(board):
         if board_connections.is_solved_at(pos):
             continue
 
-        connections = board_connections.get_connections(pos)
-        found_new_connections = False
-        if connections.count(True) == 2:
-            board_connections.set_connections(pos, *(
-                connection is True
-                for connection in connections
-            ))
-            found_new_connections = True
-        elif connections.count(False) == 2:
-            board_connections.set_connections(pos, *(
-                connection is not False
-                for connection in connections
-            ))
-            found_new_connections = True
+        old_connections = board_connections.get_connections(pos)
+        found_new_connection = False
+        if old_connections.count('y') == 2:
+            new_connections = old_connections.replace('?', 'n')
+            board_connections.add_connections(pos, new_connections)
+            found_new_connection = True
+        elif old_connections.count('n') == 2:
+            new_connections = old_connections.replace('?', 'y')
+            board_connections.add_connections(pos, new_connections)
+            found_new_connection = True
 
-        if found_new_connections:
-            queue.extend((
-                pos + direction
-                for direction, old_connection in zip(Vec2.directions, connections)
-                if old_connection is None
-            ))
+        if found_new_connection:
+            for direction, old_connection in zip(Vec2.directions, old_connections):
+                if old_connection == '?':
+                    queue.append(pos + direction)
 
     return board_connections.evaluate_cost()
 
 
 class BoardConnections:
+    # This class keeps track of the connections between tiles on the board. A board is a square
+    # grid, so the connections are the line segments connecting the adjacent grid points.
+    # Each connection can take one of three states:
+    #   * Connected: we know for sure that the traces should connect here. Represented by 'y'.
+    #   * Disconnected: we know for sure that the traces should not connect here. Represented by
+    #     'n'.
+    #   * Unknown: we don't know whether the traces should connect here. Represented by '?'.
+
     def __init__(self, board):
         self.size = board.size
-        # Whether the tile is horizontally connected to the tile to its right. `None' means that we
-        # don't know.
-        self.horz_connections = Matrix.filled(self.size - Vec2(1, 0), None)
-        # Whether the tile is vertically connected to the tile beneath it. `None' means that we
-        # don't know.
-        self.vert_connections = Matrix.filled(self.size - Vec2(0, 1), None)
+        # Whether the tile is horizontally connected to the tile to its right.
+        self.horz_connections = Matrix.filled(self.size - Vec2(1, 0), '?')
+        # Whether the tile is vertically connected to the tile beneath it.
+        self.vert_connections = Matrix.filled(self.size - Vec2(0, 1), '?')
 
         # For each tile, list whether the tile connects to its north, east, south, and west,
-        # respectively. `None' indicates that it's unspecified.
+        # respectively.
         tile_to_connections = {
-            '#': (False, False, False, False),
-            '.': (None,  None,  None,  None ),
-            '|': (True,  False, True,  False),
-            '-': (False, True,  False, True ),
-            'F': (False, True,  True,  False),
-            '7': (False, False, True,  True ),
-            'L': (True,  True,  False, False),
-            'J': (True,  False, False, True ),
+            '#': 'nnnn',
+            '.': '????',
+            '|': 'ynyn',
+            '-': 'nyny',
+            'F': 'nyyn',
+            '7': 'nnyy',
+            'L': 'yynn',
+            'J': 'ynny',
         }
         # populate horz_connections and vert_connections
         for pos, tile in board.enumerated():
-            self.set_connections(pos, *tile_to_connections[tile])
+            self.add_connections(pos, tile_to_connections[tile])
 
     def get_connections(self, pos):
         "Get the connections of the tile at the position, in north-east-south-west order."
         return (
-            self.vert_connections.get(pos + Vec2.North, False),
-            self.horz_connections.get(pos,              False),
-            self.vert_connections.get(pos,              False),
-            self.horz_connections.get(pos + Vec2.West,  False),
+            self.vert_connections.get(pos + Vec2.North, 'n') +
+            self.horz_connections.get(pos,              'n') +
+            self.vert_connections.get(pos,              'n') +
+            self.horz_connections.get(pos + Vec2.West,  'n')
         )
 
-    def set_connections(self, pos, n=None, e=None, s=None, w=None):
-        if n is not None:
-            if self.vert_connections.in_bounds(pos + Vec2.North):
-                self.vert_connections[pos + Vec2.North] = n
-            else:
-                assert(n is False)
-        if e is not None:
-            if self.horz_connections.in_bounds(pos):
-                self.horz_connections[pos] = e
-            else:
-                assert(e is False)
-        if s is not None:
-            if self.vert_connections.in_bounds(pos):
-                self.vert_connections[pos] = s
-            else:
-                assert(s is False)
-        if w is not None:
-            if self.horz_connections.in_bounds(pos + Vec2.West):
-                self.horz_connections[pos + Vec2.West] = w
-            else:
-                assert(w is False)
+    def add_connections(self, pos, connections):
+        new_n, new_e, new_s, new_w = connections
+        old_n, old_e, old_s, old_w = self.get_connections(pos)
+        for  new_value, old_value, connection_pos,   connections_matrix in (
+            (new_n,     old_n,     pos + Vec2.North, self.vert_connections),
+            (new_e,     old_e,     pos,              self.horz_connections),
+            (new_s,     old_s,     pos,              self.vert_connections),
+            (new_w,     old_w,     pos + Vec2.West,  self.horz_connections),
+        ):
+            if new_value == '?':
+                continue
+            if old_value != '?' and new_value != old_value:
+                raise ValueError("attempted to overwrite a known connection")
+            if not connections_matrix.in_bounds(connection_pos):
+                continue
+            connections_matrix[connection_pos] = new_value
 
     def is_solved_at(self, pos):
-        "Whether we can deduce the shape of the trace at the given position."
-        return all([
-            connection is not None
-            for connection in self.get_connections(pos)
-        ])
+        "Whether we've deduced the shape of the trace at the given position."
+        return '?' not in self.get_connections(pos)
 
     def evaluate_cost(self):
         connections_to_cost = {
-            (True,  False, True,  False): 2,
-            (False, True,  False, True ): 3,
-            (False, True,  True,  False): 5,
-            (False, False, True,  True ): 7,
-            (True,  True,  False, False): 11,
-            (True,  False, False, True ): 13,
+            'ynyn': 2,
+            'nyny': 3,
+            'nyyn': 5,
+            'nnyy': 7,
+            'yynn': 11,
+            'ynny': 13,
         }
 
         total = 0

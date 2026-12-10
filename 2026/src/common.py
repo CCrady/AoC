@@ -165,6 +165,8 @@ class PoppingQueue:
     def __repr__(self):
         return f"PoppingQueue(items={list(self._deque)})"
 
+    def append(self, item):
+        self._deque.append(item)
     def extend(self, items):
         self._deque.extend(items)
 
