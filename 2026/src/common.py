@@ -13,23 +13,6 @@ def map_each(funcs, iterable):
 def flat_map(func, iterable):
     return itertools.chain.from_iterable(map(func, iterable))
 
-def shortest_num_steps(start, end, neighbors_func):
-    num_steps = 0
-    frontier = {start}
-    visited = set(frontier)
-
-    while end not in frontier:
-        num_steps += 1
-        frontier = {
-            neighbor_state
-            for frontier_state in frontier
-            for neighbor_state in neighbors_func(frontier_state)
-            if neighbor_state not in visited
-        }
-        visited |= frontier
-
-    return num_steps
-
 
 class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()

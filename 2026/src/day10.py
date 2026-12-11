@@ -1,8 +1,8 @@
 # day10.py
 
-from src.common import shortest_num_steps, Vec2, Matrix
+from src.common import Vec2, Matrix
 import math
-
+import heapq
 
 
 def parse(input):
@@ -106,10 +106,22 @@ def part_a(regions):
 
 def shortest_path_length(maze):
     maze_map, start_pos, end_pos = maze
-    return shortest_num_steps(
-        start_pos, end_pos,
-        lambda pos: maze_map[pos].values()
-    )
+
+    path_length = 0
+    frontier = {start_pos}
+    visited = set(frontier)
+
+    while end_pos not in frontier:
+        path_length += 1
+        frontier = {
+            neighbor_pos
+            for frontier_pos in frontier
+            for neighbor_pos in maze_map[frontier_pos].values()
+            if neighbor_pos not in visited
+        }
+        visited |= frontier
+
+    return path_length
 
 
 def part_b(regions):
@@ -119,24 +131,85 @@ def part_b(regions):
         result *= min_instructions
     return result
 
+# Use A* to find the smallest number of broadcasts required to move all the robots to their goals.
 def shortest_broadcast_length(region):
-    start_positions = tuple([start_pos for _, start_pos, _       in region])
-    end_positions   = tuple([end_pos   for _, _,         end_pos in region])
-    return shortest_num_steps(
-        start_positions, end_positions,
-        lambda positions: (
-            broadcast(region, direction, positions)
-            for direction in "nesw"
-        )
-    )
+    start_state = tuple((start_pos for _, start_pos, _      in region))
+    end_state   = tuple((end_pos   for _, _,        end_pos in region))
 
-def broadcast(region, direction, positions):
+    heuristic = make_heuristic(region)
+
+    # The set of states we've visited so far.
+    visited_states = set()
+    # A min heap. It consists of triples of the form:
+    #   (estimated_total_distance, distance_so_far, state)
+    heap = []
+    def enqueue(distance_so_far, state):
+        if state in visited_states:
+            return
+        visited_states.add(state)
+
+        estimated_distance_to_end = heuristic(state)
+        heapq.heappush(heap, (
+            distance_so_far + estimated_distance_to_end,
+            distance_so_far,
+            state,
+        ))
+    enqueue(0, start_state)
+
+    while True:
+        _, distance_so_far, curr_state = heapq.heappop(heap)
+        distance_so_far += 1
+
+        for direction in "nesw":
+            next_state = broadcast(region, direction, curr_state)
+            if next_state == end_state:
+                return distance_so_far
+            enqueue(distance_so_far, next_state)
+
+# The heuristic takes the maximum distance that any robot is from its goal.
+# The heuristic is consistent. Each broadcast can move each robot at most one step towards its goal,
+# which means that the maximum of the distances can also decrease by at most one each time. The cost
+# of getting from one state to an adjacent state is always one.
+def make_heuristic(region):
+    # Precompute the distances.
+    distance_maps = list(map(make_distance_to_end_map, region))
+
+    def heuristic(state):
+        return max((
+            distance_map[pos]
+            for distance_map, pos in zip(distance_maps, state)
+        ))
+    return heuristic
+
+def make_distance_to_end_map(maze):
+    maze_map, start_pos, end_pos = maze
+
+    path_length = 0
+    frontier = {end_pos}
+    distances = {end_pos: 0}
+    unexplored = set(maze_map.keys()) - frontier
+
+    while len(unexplored) > 0:
+        path_length += 1
+        frontier = {
+            neighbor_pos
+            for frontier_pos in frontier
+            for neighbor_pos in maze_map[frontier_pos].values()
+            if neighbor_pos not in distances
+        }
+        unexplored -= frontier
+        for frontier_pos in frontier:
+            distances[frontier_pos] = path_length
+
+    return distances
+
+def broadcast(region, direction, state):
     """
     Given a region and a direction, broadcast that direction to robots at each of the positions,
     and return their resulting positions.
     """
-    return tuple([
+    return tuple((
         maze_map[pos].get(direction, pos)
-        for (maze_map, _, _), pos in zip(region, positions)
-    ])
+        for (maze_map, _, _), pos in zip(region, state)
+    ))
 
