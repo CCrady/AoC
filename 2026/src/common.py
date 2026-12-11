@@ -18,6 +18,13 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()
 
     @staticmethod
+    def coerce(value):
+        if isinstance(value, Vec2):
+            return value
+        x, y = value
+        return Vec2(x, y)
+
+    @staticmethod
     def delta(start, end):
         return end - start
 
@@ -94,7 +101,7 @@ class Matrix:
         return Matrix(grid)
     @staticmethod
     def filled(size, value):
-        size = Matrix.coerce_index(size)
+        size = Vec2.coerce(size)
         return Matrix([[value] * size.x for _ in range(size.y)])
 
     def __repr__(self):
@@ -104,7 +111,7 @@ class Matrix:
         return index.x >= 0 and index.x < self.size.x and index.y >= 0 and index.y < self.size.y
 
     def __getitem__(self, pos):
-        pos = Matrix.coerce_index(pos)
+        pos = Vec2.coerce(pos)
         if not self.in_bounds(pos):
             raise IndexError(
                 f"Tried to index a matrix of size {self.size} with index ({pos.x},{pos.y})"
@@ -112,7 +119,7 @@ class Matrix:
         return self._grid[pos.y][pos.x]
 
     def __setitem__(self, pos, value):
-        pos = Matrix.coerce_index(pos)
+        pos = Vec2.coerce(pos)
         if not self.in_bounds(pos):
             raise IndexError(
                 f"Tried to index a matrix of size {self.size} with index ({pos.x},{pos.y})"
@@ -120,21 +127,10 @@ class Matrix:
         self._grid[pos.y][pos.x] = value
 
     def get(self, pos, default=None):
-        pos = Matrix.coerce_index(pos)
+        pos = Vec2.coerce(pos)
         if not self.in_bounds(pos):
             return default
         return self._grid[pos.y][pos.x]
-
-    @staticmethod
-    def coerce_index(index):
-        if not isinstance(index, Vec2):
-            x, y = index
-            index = Vec2(x, y)
-        if not isinstance(index.x, int) or not isinstance(index.y, int):
-            raise TypeError(
-                f"Tried to index a matrix with non-integer vector ({index.x},{index.y})"
-            )
-        return index
 
     def indices(self, value):
         for y, row in enumerate(self._grid):
@@ -149,6 +145,115 @@ class Matrix:
         for y, row in enumerate(self._grid):
             for x, item in enumerate(row):
                 yield Vec2(x, y), item
+
+class GridConnections:
+    """
+    Container which stores an item for each connection between adjacent points on a grid. This can
+    be used to represent e.g. a maze on a square grid, where each square has a connection or a wall
+    between it and each of its neighbors.
+
+    Because the items are associated with connections rather than grid points, they don't have grid
+    coordinates per se. So in order to access them, index into the GridConnections object by grid
+    point coordinates, then access a direction relative to that grid point. You can use the
+    properties to both get and set.
+
+        grid_connections is the following grid:
+            *-*-*-*-*
+            | | | | |
+            *-*-*-*-*
+            | | | | |
+            *-*-*-*-*
+
+        grid_connections.size is Vec2(5, 3)
+
+        grid_connections[3, 1] is this position:
+            *-*-*-*-*
+            | | | | |
+            *-*-*-X-*
+            | | | | |
+            *-*-*-*-*
+
+        grid_connections[3, 1].north is this connection:
+            *-*-*-*-*
+            | | | X |
+            *-*-*-*-*
+            | | | | |
+            *-*-*-*-*
+
+        grid_connections[3, 1].all is the tuple (1, 2, 3, 4), where each number is a connection:
+            *-*-*-*-*
+            | | | 1 |
+            *-*-*4*2*
+            | | | 3 |
+            *-*-*-*-*
+    """
+
+    def __init__(self, horz_connections, vert_connections, default=None):
+        self._horz_connections = horz_connections
+        self._vert_connections = vert_connections
+        self.size = horz_connections.size + Vec2(1, 0)
+        self.default = default
+        if vert_connections.size + Vec2(0, 1) != self.size:
+            raise ValueError("horizontal and vertical connection matrices are of incompatible size")
+    def copy(self):
+        return GridConnections(self._horz_connections.copy(), self._vert_connections.copy())
+    @staticmethod
+    def filled(size, value, default=None):
+        horz_connections = Matrix.filled(size - Vec2(1, 0), value)
+        vert_connections = Matrix.filled(size - Vec2(0, 1), value)
+        return GridConnections(horz_connections, vert_connections, default)
+
+    def __getitem__(self, pos):
+        return IndexReference(self, Vec2.coerce(pos))
+
+class IndexReference(namedtuple('IndexReference', ['grid', 'pos'])):
+    @property
+    def north(self):
+        index = self.pos - Vec2(0, 1)
+        matrix = self.grid._vert_connections
+        return matrix.get(index, self.grid.default)
+    @property
+    def east(self):
+        index = self.pos
+        matrix = self.grid._horz_connections
+        return matrix.get(index, self.grid.default)
+    @property
+    def south(self):
+        index = self.pos
+        matrix = self.grid._vert_connections
+        return matrix.get(index, self.grid.default)
+    @property
+    def west(self):
+        index = self.pos - Vec2(1, 0)
+        matrix = self.grid._horz_connections
+        return matrix.get(index, self.grid.default)
+    @property
+    def all(self):
+        return (self.north, self.east, self.south, self.west)
+
+    @north.setter
+    def north(self, value):
+        index = self.pos - Vec2(0, 1)
+        matrix = self.grid._vert_connections
+        matrix[index] = value
+    @east.setter
+    def east(self, value):
+        index = self.pos
+        matrix = self.grid._horz_connections
+        matrix[index] = value
+    @south.setter
+    def south(self, value):
+        index = self.pos
+        matrix = self.grid._vert_connections
+        matrix[index] = value
+    @west.setter
+    def west(self, value):
+        index = self.pos - Vec2(1, 0)
+        matrix = self.grid._horz_connections
+        matrix[index] = value
+    @all.setter
+    def all(self, values):
+        self.north, self.east, self.south, self.west = values
 
 
 class PoppingQueue:
