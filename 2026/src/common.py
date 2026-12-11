@@ -13,6 +13,23 @@ def map_each(funcs, iterable):
 def flat_map(func, iterable):
     return itertools.chain.from_iterable(map(func, iterable))
 
+def shortest_num_steps(start, end, neighbors_func):
+    num_steps = 0
+    frontier = {start}
+    visited = set(frontier)
+
+    while end not in frontier:
+        num_steps += 1
+        frontier = {
+            neighbor_state
+            for frontier_state in frontier
+            for neighbor_state in neighbors_func(frontier_state)
+            if neighbor_state not in visited
+        }
+        visited |= frontier
+
+    return num_steps
+
 
 class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()
@@ -27,6 +44,24 @@ class Vec2(namedtuple('Vec2', ['x', 'y'])):
     @staticmethod
     def delta(start, end):
         return end - start
+
+    @staticmethod
+    def range(*args):
+        start = Vec2.Zero
+        stop = None
+        step = Vec2(1, 1)
+        if len(args) == 1:
+            stop, = args
+        elif len(args) == 2:
+            start, stop = args
+        elif len(args) == 3:
+            start, stop, step = args
+        else:
+            raise TypeError(f"Vec2.range() called with incorrect number of arguments ({len(args)})")
+
+        for y in range(start.y, stop.y, step.y):
+            for x in range(start.x, stop.x, step.x):
+                yield Vec2(x, y)
 
     def __neg__(self):
         return Vec2(-self.x, -self.y)
@@ -92,7 +127,7 @@ class SparsePointGrid:
 class Matrix:
     def __init__(self, grid):
         self._grid = grid
-        self.size = Vec2(len(grid[0]), len(grid))
+        self.size = Vec2(len(self._grid[0]), len(self._grid))
     def copy(self):
         return Matrix([list(row) for row in self._grid])
     @staticmethod
@@ -131,6 +166,14 @@ class Matrix:
         if not self.in_bounds(pos):
             return default
         return self._grid[pos.y][pos.x]
+
+    def slice(self, start, stop):
+        start = Vec2.coerce(start)
+        stop  = Vec2.coerce(stop)
+        return Matrix([
+            row[start.x:stop.x]
+            for row in self._grid[start.y:stop.y]
+        ])
 
     def indices(self, value):
         for y, row in enumerate(self._grid):
