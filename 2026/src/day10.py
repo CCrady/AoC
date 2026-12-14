@@ -1,7 +1,6 @@
 # day10.py
 
 from src.common import Vec2, Matrix
-import math
 import heapq
 
 
@@ -57,6 +56,11 @@ def parse_maze(region_matrix, start_pos, size):
     return maze_map, start_pos, end_pos
 
 def pretty_maze(maze):
+    """
+    Stringify the maze into a format that's nice for printing. This is useful to visualize the maze.
+    I used it to debug the parsing code.
+    """
+
     connections_to_character = {
         (False, False, False, False): '#',
         (True,  False, False, False): '╵',
@@ -100,28 +104,16 @@ def pretty_maze(maze):
 def part_a(regions):
     result = 1
     for region in regions:
-        min_instructions = sum(map(shortest_path_length, region))
+        min_instructions = sum(
+            shortest_path_length(maze)
+            for maze in region
+        )
         result *= min_instructions
     return result
 
 def shortest_path_length(maze):
-    maze_map, start_pos, end_pos = maze
-
-    path_length = 0
-    frontier = {start_pos}
-    visited = set(frontier)
-
-    while end_pos not in frontier:
-        path_length += 1
-        frontier = {
-            neighbor_pos
-            for frontier_pos in frontier
-            for neighbor_pos in maze_map[frontier_pos].values()
-            if neighbor_pos not in visited
-        }
-        visited |= frontier
-
-    return path_length
+    _, start_pos, _ = maze
+    return make_distance_to_end_map(maze)[start_pos]
 
 
 def part_b(regions):
@@ -131,10 +123,15 @@ def part_b(regions):
         result *= min_instructions
     return result
 
-# Use A* to find the smallest number of broadcasts required to move all the robots to their goals.
 def shortest_broadcast_length(region):
-    start_state = tuple((start_pos for _, start_pos, _      in region))
-    end_state   = tuple((end_pos   for _, _,        end_pos in region))
+    """
+    Use A* to find the smallest number of broadcasts required to move all the robots to their goals.
+    The states that the algorithm considers are states of the entire region, modeled as tuples of
+    robot positions.
+    """
+
+    start_state = tuple(start_pos for _, start_pos, _       in region)
+    end_state   = tuple(end_pos   for _, _,         end_pos in region)
 
     heuristic = make_heuristic(region)
 
@@ -166,22 +163,37 @@ def shortest_broadcast_length(region):
                 return distance_so_far
             enqueue(distance_so_far, next_state)
 
-# The heuristic takes the maximum distance that any robot is from its goal.
-# The heuristic is consistent. Each broadcast can move each robot at most one step towards its goal,
-# which means that the maximum of the distances can also decrease by at most one each time. The cost
-# of getting from one state to an adjacent state is always one.
 def make_heuristic(region):
+    """
+    Given the map of a region, return a heuristic function which takes the state of the robots in
+    the region and estimates the number of broadcasts it'll take to get them to the goal. The
+    heuristic is the maximum distance that any robot is from its goal.
+
+    The heuristic is consistent. Each broadcast can move each robot at most one step towards its
+    goal, which means that the maximum of the distances can also decrease by at most one each time.
+    The cost of getting from one state to an adjacent state is always one.
+
+    This function precomputes a lookup table for the distance that a given robot is from its goal.
+    The heuristic function can then use this lookup table instead of recalculating the distances
+    each time it's called.
+    """
+
     # Precompute the distances.
-    distance_maps = list(map(make_distance_to_end_map, region))
+    distance_maps = [make_distance_to_end_map(maze) for maze in region]
 
     def heuristic(state):
-        return max((
+        return max(
             distance_map[pos]
             for distance_map, pos in zip(distance_maps, state)
-        ))
+        )
     return heuristic
 
 def make_distance_to_end_map(maze):
+    """
+    Given a maze, generate a dictionary that maps each position within the maze to its distance from
+    the ending position.
+    """
+
     maze_map, start_pos, end_pos = maze
 
     path_length = 0
@@ -198,8 +210,10 @@ def make_distance_to_end_map(maze):
             if neighbor_pos not in distances
         }
         unexplored -= frontier
-        for frontier_pos in frontier:
-            distances[frontier_pos] = path_length
+        distances |= {
+            frontier_pos: path_length
+            for frontier_pos in frontier
+        }
 
     return distances
 
@@ -208,8 +222,8 @@ def broadcast(region, direction, state):
     Given a region and a direction, broadcast that direction to robots at each of the positions,
     and return their resulting positions.
     """
-    return tuple((
+    return tuple(
         maze_map[pos].get(direction, pos)
         for (maze_map, _, _), pos in zip(region, state)
-    ))
+    )
 
