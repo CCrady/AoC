@@ -1,8 +1,21 @@
 # day07.py
+#
+# This problem asks us to find integer vectors which are defined in terms of other integer vectors.
+# Part A is fairly straightforward, but part B requires us to treat the definitions as a set of
+# constraints that we're solving. We can model each definition as a linear equation as follows:
+#
+#   A is at 10,15        => A = <+10, +15>
+#   B is +18,-40 from A  => B = A + <+18, -40> => B - A = <+18, -40>
+#   C is between A and B => C = (A + B) / 2    => 2C - A - B = <0, 0>
+#
+# Taking all the definitions together, the input forms a system of linear equations over integer
+# vectors. Once we have the definitions in the form on the right, we can plug them into a linear
+# equation solver.
 
 from src.common import Vec2
 import src.linearsolver as linearsolver
 from collections import namedtuple
+import functools
 import re
 
 def parse(input):
@@ -37,27 +50,18 @@ class Location:
 
 def part_a(instructions):
     dependencies = dict(instructions)
-    return CachePartA(dependencies)["SHOVEL"]
 
-class CachePartA:
-    def __init__(self, dependencies):
-        self._dependencies = dependencies
-        self._cache = dict()
-
-    def __getitem__(self, name):
-        if name in self._cache:
-            return self._cache[name]
-
-        result = None
-        match self._dependencies[name]:
+    @functools.lru_cache
+    def find_location(name):
+        match dependencies[name]:
             case Location.At(vec):
-                result = vec
+                return vec
             case Location.Offset(name0, delta):
-                result = delta + self[name0]
+                return delta + find_location(name0)
             case Location.Between(name0, name1):
-                result = (self[name0] + self[name1]) // 2
-        self._cache[name] = result
-        return result
+                return (find_location(name0) + find_location(name1)) // 2
+
+    return find_location("SHOVEL")
 
 
 def part_b(instructions):
