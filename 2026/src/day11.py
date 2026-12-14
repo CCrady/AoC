@@ -1,9 +1,20 @@
 # day11.py
+#
+# This puzzle asks us to interpret a program written in a simple assembly language, and then
+# interpret it in reverse.
+#
+# A conditional command can either run its instruction or not run its instruction, and therefore two
+# different accumulator values before the command is executed can be mapped to the same accumulator
+# value afterwards. When interpreting the program in reverse, each conditional instruction could
+# potentially double the number of possible accumulator values; and the program is designed to get
+# pretty close to that theoretical maximum. This makes it infeasible to enumerate all the possible
+# starting accumulator value. Fortunately, the program is also designed such that most of the
+# possible accumulator values at any given moment will be part of one of a relatively small number
+# of contiguous intervals. We therefore only need to enumerate these intervals, and not each
+# individual value.
 
-from src.common import flat_map
 import re
 from collections import namedtuple, deque
-import operator
 
 
 def parse(input):
@@ -17,6 +28,7 @@ def parse(input):
 
     return commands
 
+Instruction = namedtuple('Instruction', ['operation', 'constant'])
 def parse_instruction(line):
     if found := re.search(r"acc \+ ([+-]?\d+)", line):
         constant = int(found[1])
@@ -28,8 +40,7 @@ def parse_instruction(line):
 
     raise ValueError(f"Ill-formed line: {line}")
 
-Instruction = namedtuple('Instruction', ['operation', 'constant'])
-
+Condition = namedtuple('Condition', ['comparison', 'constant'])
 def parse_condition(line):
     found = re.search(r"if acc ([><]) ([+-]?\d+)", line)
     if not found:
@@ -38,8 +49,6 @@ def parse_condition(line):
     comparison = found[1]
     constant = int(found[2])
     return Condition(comparison, constant)
-
-Condition = namedtuple('Condition', ['comparison', 'constant'])
 
 
 def part_a(commands):
@@ -95,6 +104,8 @@ def reverse_interpret(command, accs):
     return reversed_accs
 
 class IntervalSet:
+    "A set of integers, represented by a set of integer intervals."
+
     # Invariant: `self.intervals' must always be a sorted list of disjoint intervals.
     # This invariant must hold at method boundaries, but may be broken while a method is running.
 
