@@ -1,14 +1,30 @@
 # linearsolver.py
 #
-# Solve a system of linear equations over a real vector space.
+# Solve a system of linear equations over a rational vector space.
 #
-# This solver assumes that the variables involved are elements of a real vector space, represented
-# by a datatype that implements addition, subtraction, negation, multiplication by a real number,
-# and division by a real number.
+# This solver assumes that the variables involved are elements of a rational vector space,
+# represented by a datatype that implements addition, subtraction, negation, multiplication by a
+# Fraction, and division by a Fraction.
 
 from fractions import Fraction
 
 def solve(equations):
+    """
+    Takes as its argument an iterable of linear equations. Each equation is a tuple of the form
+    (coefficients, constant).
+
+    An equation's first component (`coefficients') is a dictionary which maps variable names to
+    coefficients; these coefficients are the scalars of the vector space, and so must be rational
+    numbers. The second component (`constant') is a value which is a vector in the vector space.
+    Each of these equations is a constraint thay says that when you multiply each variable with its
+    coefficient and sum them up, you get the constant.
+
+    The function attempts to solve the system of equations, and returns the solution it found. The
+    solution is a dictionary which maps variable names to their solved values. This dictionary may
+    not contain solutions for all the variables it was given; any underconstrained variable will not
+    show up in the dictionary.
+    """
+
     # Convert the coefficients into Fractions for exact multiplication and division
     for coefficients, _ in equations:
         for variable, coefficient in coefficients.items():
@@ -36,7 +52,6 @@ class LinearSystem:
         self.isolated_variables = set()
 
     def solve(self):
-        #breakpoint()
         for equation in self.equations:
             unisolated_variables = set(equation.variables()) - self.isolated_variables
             if len(unisolated_variables) == 0:
