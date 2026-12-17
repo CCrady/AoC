@@ -10,9 +10,6 @@ def map_each(funcs, iterable):
         for func in funcs:
             yield func(item)
 
-def flat_map(func, iterable):
-    return itertools.chain.from_iterable(map(func, iterable))
-
 
 class Vec2(namedtuple('Vec2', ['x', 'y'])):
     __slots__ = ()

@@ -1,33 +1,44 @@
 # day06.py
 
-from src.common import flat_map, Vec2
-from collections import defaultdict, deque
+from src.common import Vec2, Matrix, PoppingQueue
+from collections import defaultdict
 from math import isqrt
 
 def parse(input):
     graph = defaultdict(set)
+
     for line in input:
         this_light, rest_lights = line.split("-")
         this_light = int(this_light)
         rest_lights = set(map(int, rest_lights.split(",")))
+
         graph[this_light] |= rest_lights
         for rest_light in rest_lights:
             graph[rest_light].add(this_light)
+
     return graph
 
 
 def part_a(graph):
     visited = set()
     frontier = find_corners(graph)
+
     while len(frontier) > 1:
         visited |= frontier
-        frontier = all_neighbors(graph, frontier) - visited
+        frontier = {
+            neighbor
+            for vertex in frontier
+            for neighbor in graph[vertex]
+            if neighbor not in visited
+        }
+
     return frontier.pop()
 
 
 def part_b(graph):
     matrix = construct_matrix(graph)
     coords = find_coords_of_each(matrix, [1, 2, 3, 2026])
+
     v1, v2, v3, v_result = map(coords.__getitem__, [1, 2, 3, 2026])
     v1, v2, v3, v_result = map(lambda v: v - v1, [v1, v2, v3, v_result])
     if abs(v2.x) == 29:
@@ -37,39 +48,43 @@ def part_b(graph):
     if v2.y < 0:
         v1, v2, v3, v_result = map(Vec2.flip_y, [v1, v2, v3, v_result])
     v1, v2, v3, v_result = map(lambda v: v + Vec2(47, 30), [v1, v2, v3, v_result])
+
     assert(v1 == Vec2(47, 30))
     assert(v2 == Vec2(29, 59))
     assert(v3 == Vec2(56, 35))
+
     return v_result
 
 
-def all_neighbors(graph, vertices):
-    return frozenset(flat_map(graph.__getitem__, vertices))
-
 def find_corners(graph):
-    def has_two_neighbors(vertex):
-        return len(graph[vertex]) == 2
-    corners = frozenset(filter(has_two_neighbors, graph))
+    corners = {
+        vertex
+        for vertex, neighbors in graph.items()
+        if len(neighbors) == 2
+    }
     assert(len(corners) == 4)
     return corners
 
 def shortest_path(graph, start, end):
-    directions_back = {start: None}
+    directions_to_end = {end: None}
     def explore():
-        exploration_queue = deque([start])
-        while True:
-            vertex = exploration_queue.popleft()
+        exploration_queue = PoppingQueue([end])
+
+        for vertex in exploration_queue:
             for neighbor in graph[vertex]:
-                if neighbor not in directions_back:
-                    directions_back[neighbor] = vertex
-                    exploration_queue.append(neighbor)
-                    if neighbor == end:
-                        return
+                if neighbor in directions_to_end:
+                    continue
+
+                directions_to_end[neighbor] = vertex
+                exploration_queue.append(neighbor)
+
+                if neighbor == start:
+                    return
     explore()
-    path = [end]
-    while path[-1] != start:
-        path.append(directions_back[path[-1]])
-    path.reverse()
+
+    path = [start]
+    while path[-1] != end:
+        path.append(directions_to_end[path[-1]])
     return path
 
 def find_side(graph):
@@ -90,35 +105,33 @@ def find_side(graph):
 def construct_matrix(graph):
     x_axis = find_side(graph)
     side_length = len(x_axis)
-    rows = [x_axis]
-    for _ in range(side_length - 1):
-        prev_row = rows[-2] if len(rows) > 1 else []
-        curr_row = rows[-1]
-        next_row = []
-        for x_coord, vertex in enumerate(curr_row):
-            possible_next_vertices = graph[vertex]
-            next_vertex, = possible_next_vertices - {
-                try_index(curr_row, x_coord - 1),
-                try_index(curr_row, x_coord + 1),
-                try_index(prev_row, x_coord),
-            }
-            next_row.append(next_vertex)
-        rows.append(next_row)
-    return rows
+    matrix = Matrix.filled(Vec2(side_length, side_length), None)
 
-def try_index(sequence, index):
-    try:
-        return sequence[index]
-    except:
-        return None
+    for x, vertex in enumerate(x_axis):
+        matrix[x, 0] = vertex
+
+    for y in range(side_length - 1):
+        for x in range(side_length):
+            pos = Vec2(x, y)
+            curr_vertex = matrix[pos]
+            possible_next_vertices = graph[curr_vertex]
+
+            next_vertex, = possible_next_vertices - {
+                matrix.get(pos + Vec2.West, None),
+                matrix.get(pos + Vec2.East, None),
+                matrix.get(pos + Vec2.North, None),
+            }
+            matrix[pos + Vec2.South] = next_vertex
+
+    return matrix
 
 def find_coords_of_each(matrix, vertices_to_find):
     found_vertices = dict()
-    for y_coord, row in enumerate(matrix):
-        for x_coord, vertex in enumerate(row):
-            if vertex in vertices_to_find:
-                assert(vertex not in found_vertices)
-                found_vertices[vertex] = Vec2(x_coord, y_coord)
-    return found_vertices
 
+    for pos, vertex in matrix.enumerated():
+        if vertex in vertices_to_find:
+            assert(vertex not in found_vertices)
+            found_vertices[vertex] = pos
+
+    return found_vertices
 
